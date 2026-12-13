@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../worker/src/vw_source_decoder_mf_clock.h"
 #include "vw_audio_buffer.h"
 #include "vw_log.h"
 #include "vw_protocol_codec.h"
@@ -44,7 +45,32 @@ static void capture_discontinuity(vw_log_level_t level, const char* event_id, co
   }
 }
 
+static void check_decoder_clock_preserves_buffered_audio(void) {
+  vw_audio_buffer_t* buffer = vw_audio_buffer_create(96000);
+  vw_test_check_true("allocate source audio buffer", buffer != NULL);
+  if (!buffer) return;
+
+  int16_t pcm[32000] = {0};
+  int64_t pts = 60000000;
+  vw_test_check_true("buffer first decoded block", vw_audio_buffer_append_source_s16le(buffer, pcm, 32000, pts / 10));
+
+  // Odd copy lengths model the decoder assembling a read from multiple Media Foundation samples.
+  for (int i = 0; i < 187; ++i) {
+    pts = vw_mf_clock_advance(pts, 171);
+  }
+  pts = vw_mf_clock_advance(pts, 23);
+  vw_test_check_true("decoder publishes the next contiguous block at eight seconds", pts / 10 == 8000000);
+  vw_test_check_true("buffer second decoded block", vw_audio_buffer_append_source_s16le(buffer, pcm, 32000, pts / 10));
+  vw_test_check_true("contiguous decoder blocks retain earlier PCM", vw_audio_buffer_get_count(buffer) == 64000);
+
+  vw_test_check_true("accept a source block after a real gap",
+                     vw_audio_buffer_append_source_s16le(buffer, pcm, 32000, 10100000));
+  vw_test_check_true("a real gap still resets the source buffer", vw_audio_buffer_get_count(buffer) == 32000);
+  vw_audio_buffer_free(buffer);
+}
+
 int main(void) {
+  check_decoder_clock_preserves_buffered_audio();
   const int64_t frame_duration_us = 100000;
   const size_t frame_samples = 1600;
   int16_t initial_pcm[1600] = {0};

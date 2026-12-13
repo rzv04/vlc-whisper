@@ -13,12 +13,13 @@
 #include <windows.h>
 
 #include "vw_source_decoder.h"
+#include "vw_source_decoder_mf_clock.h"
 
 struct vw_source_decoder {
   IMFSourceReader* p_reader;
   int64_t duration_us;
-  int64_t current_pts_us;
-  int64_t seek_target_us;
+  int64_t current_pts_100ns;
+  int64_t seek_target_100ns;
   bool eof_reached;
   int16_t* leftover_buffer;
   size_t leftover_capacity;
@@ -194,19 +195,20 @@ vw_source_decoder_t* vw_source_decoder_open(const char* url, vw_source_decoder_i
 }
 
 bool vw_source_decoder_seek(vw_source_decoder_t* decoder, int64_t target_pts_us) {
-  if (!decoder || !decoder->p_reader) return false;
+  if (!decoder || !decoder->p_reader || target_pts_us < INT64_MIN / 10 || target_pts_us > INT64_MAX / 10) return false;
 
+  int64_t target_pts_100ns = target_pts_us * 10;
   PROPVARIANT var;
   PropVariantInit(&var);
   var.vt = VT_I8;
-  var.hVal.QuadPart = (LONGLONG)(target_pts_us * 10);  // µs to 100ns units
+  var.hVal.QuadPart = target_pts_100ns;
 
   HRESULT hr = decoder->p_reader->lpVtbl->SetCurrentPosition(decoder->p_reader, &GUID_NULL, &var);
   PropVariantClear(&var);
 
   if (SUCCEEDED(hr)) {
-    decoder->current_pts_us = target_pts_us;
-    decoder->seek_target_us = target_pts_us;
+    decoder->current_pts_100ns = target_pts_100ns;
+    decoder->seek_target_100ns = target_pts_100ns;
     decoder->eof_reached = false;
     decoder->leftover_count = 0;
     return true;
@@ -229,10 +231,10 @@ vw_source_decoder_read_status_t vw_source_decoder_read_s16le(vw_source_decoder_t
     size_t to_copy = decoder->leftover_count < max_samples ? decoder->leftover_count : max_samples;
     memcpy(out_pcm, decoder->leftover_buffer, to_copy * sizeof(int16_t));
     if (out_pts_us && total_samples == 0) {
-      *out_pts_us = decoder->current_pts_us;
+      *out_pts_us = decoder->current_pts_100ns / 10;
     }
     total_samples += to_copy;
-    decoder->current_pts_us += (int64_t)((to_copy * 1000000ULL) / 16000ULL);
+    decoder->current_pts_100ns = vw_mf_clock_advance(decoder->current_pts_100ns, to_copy);
 
     if (to_copy < decoder->leftover_count) {
       memmove(decoder->leftover_buffer, decoder->leftover_buffer + to_copy,
@@ -281,30 +283,30 @@ vw_source_decoder_read_status_t vw_source_decoder_read_s16le(vw_source_decoder_t
           size_t samples_in_sample = cbCurrentLength / sizeof(int16_t);
           const int16_t* in_samples = (const int16_t*)pAudioData;
 
-          int64_t sample_pts_us = (int64_t)(llTimestamp / 10);
-          if (sample_pts_us < decoder->seek_target_us) {
-            uint64_t delta = (uint64_t)decoder->seek_target_us - (uint64_t)sample_pts_us;
-            uint64_t skip = delta / 125U * 2U + ((delta % 125U) * 2U + 124U) / 125U;
+          int64_t sample_pts_100ns = llTimestamp;
+          if (sample_pts_100ns < decoder->seek_target_100ns) {
+            uint64_t delta = (uint64_t)decoder->seek_target_100ns - (uint64_t)sample_pts_100ns;
+            uint64_t skip = delta / VW_MF_TICKS_PER_PCM_SAMPLE + (delta % VW_MF_TICKS_PER_PCM_SAMPLE != 0);
             size_t trimmed = skip < samples_in_sample ? (size_t)skip : samples_in_sample;
             in_samples += trimmed;
             samples_in_sample -= trimmed;
-            sample_pts_us += (int64_t)(trimmed * 125U / 2U);
+            sample_pts_100ns = vw_mf_clock_advance(sample_pts_100ns, trimmed);
           }
 
           if (total_samples == 0 && samples_in_sample > 0) {
-            if (out_pts_us) *out_pts_us = sample_pts_us;
-            decoder->current_pts_us = sample_pts_us;
+            if (out_pts_us) *out_pts_us = sample_pts_100ns / 10;
+            decoder->current_pts_100ns = sample_pts_100ns;
           }
 
           size_t needed = max_samples - total_samples;
           if (samples_in_sample <= needed) {
             memcpy(out_pcm + total_samples, in_samples, samples_in_sample * sizeof(int16_t));
             total_samples += samples_in_sample;
-            decoder->current_pts_us += (int64_t)((samples_in_sample * 1000000ULL) / 16000ULL);
+            decoder->current_pts_100ns = vw_mf_clock_advance(decoder->current_pts_100ns, samples_in_sample);
           } else {
             memcpy(out_pcm + total_samples, in_samples, needed * sizeof(int16_t));
             total_samples += needed;
-            decoder->current_pts_us += (int64_t)((needed * 1000000ULL) / 16000ULL);
+            decoder->current_pts_100ns = vw_mf_clock_advance(decoder->current_pts_100ns, needed);
 
             size_t remainder = samples_in_sample - needed;
             if (remainder > decoder->leftover_capacity) {
