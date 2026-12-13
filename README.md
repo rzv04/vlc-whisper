@@ -19,9 +19,7 @@
 VLC-Whisper transcribes local media and livestreams (IPTV, VoD, other network streams) with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) into 10+ languages, with translation into 250+ languages through Google Translate.
 
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/94ab40aa-f654-4441-b8fb-98575e29d946" width="900" controls></video>
-</p>
+https://github.com/user-attachments/assets/94ab40aa-f654-4441-b8fb-98575e29d946
 
 ## Quick Start - Windows
 
