@@ -23,8 +23,8 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build clang-format valgrind gcovr python3-pip
-          sudo python3 -m pip install --break-system-packages --upgrade gcovr
+          sudo apt-get install -y cmake ninja-build valgrind gcovr python3-pip
+          sudo python3 -m pip install --break-system-packages --upgrade gcovr clang-format==18.1.3
 
       - name: Configure CMake (coverage preset)
         run: cmake --preset linux-x64-coverage -DVW_QUALITY_BENCHMARK_HOOKS=ON

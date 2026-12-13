@@ -1,6 +1,10 @@
 // Platform-agnostic unit tests for the vw_platform.h abstraction layer.
 // The matching platform implementation (vw_platform_linux.c on POSIX,
 // vw_platform_win32.c on Windows) is compiled into this test by CMake.
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
