@@ -20,8 +20,8 @@ bool vw_vad_detect_speech(const float* pcm32, size_t sample_count, struct whispe
 // true if audio energy exceeds the specified limit without requiring model weights.
 bool vw_vad_detect_speech_energy(const float* pcm32, size_t sample_count, float threshold);
 
-#define VW_CHUNK_MIN_SAMPLES 64000     // 4.0s at 16kHz
-#define VW_CHUNK_MAX_SAMPLES 80000     // 5.0s at 16kHz
+#define VW_CHUNK_MIN_SAMPLES 96000     // 6.0s at 16kHz
+#define VW_CHUNK_MAX_SAMPLES 384000    // 24.0s at 16kHz
 #define VW_CHUNK_PAD_SAMPLES 2400      // 150ms speech boundary padding
 #define VW_CHUNK_MIN_SILENCE_GAP 4800  // 300ms silence interval for natural sentence pause
 

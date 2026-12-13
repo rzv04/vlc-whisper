@@ -80,20 +80,20 @@ float whisper_vad_segments_get_segment_t0(struct whisper_vad_segments* segments,
 float whisper_vad_segments_get_segment_t1(struct whisper_vad_segments* segments, int index) {
   (void)segments;
   (void)index;
-  return 400.0f;  // Four seconds of speech, followed by one second of silence.
+  return 600.0f;  // Six seconds of speech, followed by eighteen seconds of silence.
 }
 void whisper_vad_free_segments(struct whisper_vad_segments* segments) { (void)segments; }
 void whisper_vad_free(struct whisper_vad_context* context) { (void)context; }
 
 int main(void) {
-  float* pcm = (float*)calloc(80000U, sizeof(float));
+  float* pcm = (float*)calloc(384000U, sizeof(float));
   assert(pcm != NULL);
   size_t cut_samples = 0;
   size_t silence_drain = 0;
-  assert(vw_vad_find_chunk_boundary(pcm, 80000U, &g_context, true, &cut_samples, &silence_drain));
-  // Segment end is 4s plus 150ms padding; trailing silence must be capped at 300ms.
-  assert(cut_samples <= 68800U);
-  assert(cut_samples > 64000U);
+  assert(vw_vad_find_chunk_boundary(pcm, 384000U, &g_context, true, &cut_samples, &silence_drain));
+  // Segment end is 6s plus 150ms padding; trailing silence must be capped at 300ms.
+  assert(cut_samples <= 100800U);
+  assert(cut_samples > 96000U);
   free(pcm);
   return 0;
 }
