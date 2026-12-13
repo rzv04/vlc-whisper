@@ -1,7 +1,10 @@
 #include "vw_audio_buffer.h"
 
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "vw_log.h"
 
 vw_audio_buffer_t* vw_audio_buffer_create(size_t max_samples) {
   if (max_samples == 0) return NULL;
@@ -33,15 +36,24 @@ static void vw_audio_buffer_advance_pts(vw_audio_buffer_t* buf, int64_t samples)
   buf->start_pts_frac_us %= 2;
 }
 
-bool vw_audio_buffer_append_s16le(vw_audio_buffer_t* buf, const int16_t* pcm16, size_t sample_count, int64_t pts_us) {
+static bool vw_audio_buffer_append(vw_audio_buffer_t* buf, const int16_t* pcm16, size_t sample_count, int64_t pts_us,
+                                   const char* mode) {
   if (!buf || !buf->samples || !pcm16 || sample_count == 0) return false;
 
   if (buf->count > 0) {
     int64_t expected_pts_us = buf->start_pts_us + (int64_t)((buf->count * 125U + (size_t)buf->start_pts_frac_us) / 2U);
     // A 16 kHz output sample spans 62.5 µs. Rational resampling can round adjacent VLC blocks to opposite sides of
     // that phase boundary, so tolerate one output sample before treating the new PTS as a real discontinuity.
-    int64_t pts_delta_us = pts_us - expected_pts_us;
-    if (pts_delta_us < -63 || pts_delta_us > 63) vw_audio_buffer_clear(buf);
+    bool early = pts_us < expected_pts_us;
+    uint64_t delta_us =
+        early ? (uint64_t)expected_pts_us - (uint64_t)pts_us : (uint64_t)pts_us - (uint64_t)expected_pts_us;
+    if (delta_us > 63) {
+      vw_log_event(VW_LOG_LEVEL_DEBUG, "WORKER_AUDIO_DISCONTINUITY",
+                   "mode=%s expected_pts_us=%" PRId64 " incoming_pts_us=%" PRId64 " delta_us=%s%" PRIu64
+                   " discarded_samples=%zu",
+                   mode, expected_pts_us, pts_us, early ? "-" : "", delta_us, buf->count);
+      vw_audio_buffer_clear(buf);
+    }
   }
 
   // Set initial start PTS if buffer is currently empty
@@ -63,6 +75,15 @@ bool vw_audio_buffer_append_s16le(vw_audio_buffer_t* buf, const int16_t* pcm16, 
     }
   }
   return true;
+}
+
+bool vw_audio_buffer_append_s16le(vw_audio_buffer_t* buf, const int16_t* pcm16, size_t sample_count, int64_t pts_us) {
+  return vw_audio_buffer_append(buf, pcm16, sample_count, pts_us, "ipc");
+}
+
+bool vw_audio_buffer_append_source_s16le(vw_audio_buffer_t* buf, const int16_t* pcm16, size_t sample_count,
+                                         int64_t pts_us) {
+  return vw_audio_buffer_append(buf, pcm16, sample_count, pts_us, "source");
 }
 
 size_t vw_audio_buffer_get_count(const vw_audio_buffer_t* buf) { return buf ? buf->count : 0; }

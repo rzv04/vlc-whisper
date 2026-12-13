@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "vw_audio_buffer.h"
+#include "vw_log.h"
 #include "vw_protocol_codec.h"
 #include "vw_test.h"
 #include "vw_worker_queue.h"
@@ -34,6 +35,14 @@ static uint8_t* make_audio_payload(int64_t start_pts_us, int64_t duration_us, ui
 }
 
 static int64_t sample_span_us(size_t sample_count) { return (int64_t)((sample_count * 1000000ULL) / 16000ULL); }
+
+static void capture_discontinuity(vw_log_level_t level, const char* event_id, const char* message, void* data) {
+  (void)level;
+  if (strcmp(event_id, "WORKER_AUDIO_DISCONTINUITY") == 0) {
+    char* diagnostic = data;
+    snprintf(diagnostic, 256, "%s", message);
+  }
+}
 
 int main(void) {
   const int64_t frame_duration_us = 100000;
@@ -107,7 +116,16 @@ int main(void) {
 
   bool accepted = false;
   if (decoded_pcm) {
+    char diagnostic[256] = {0};
+    vw_log_set_sink(capture_discontinuity, diagnostic);
+    vw_log_set_enabled(true);
     accepted = vw_audio_buffer_append_s16le(audio_buffer, decoded_pcm, decoded_sample_count, decoded.start_pts_us);
+    vw_log_set_sink(NULL, diagnostic);
+    vw_log_set_enabled(false);
+    vw_test_check_true("timestamp reset reports the samples discarded and both timestamps",
+                       strcmp(diagnostic,
+                              "mode=ipc expected_pts_us=1100000 incoming_pts_us=1200000 "
+                              "delta_us=100000 discarded_samples=1600") == 0);
   }
 
   if (!accepted) {
