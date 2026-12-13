@@ -1338,7 +1338,7 @@ int vw_worker_run(const vw_worker_config_t* config) {
           source_decoder, decode_chunk, VW_LOOKAHEAD_CHUNK_SAMPLES, &samples_read, &chunk_pts_us);
       if (read_status == VW_SOURCE_DECODER_READ_OK && samples_read > 0 && audio_buf) {
         int64_t actual_pts = (chunk_pts_us >= 0) ? chunk_pts_us : decoded_pts_us;
-        vw_audio_buffer_append_s16le(audio_buf, decode_chunk, samples_read, actual_pts);
+        vw_audio_buffer_append_source_s16le(audio_buf, decode_chunk, samples_read, actual_pts);
         decoded_pts_us = actual_pts + (int64_t)((samples_read * 1000000ULL) / 16000ULL);
 
         while (audio_buf && (vw_audio_buffer_get_count(audio_buf) >= VW_CHUNK_MIN_SAMPLES ||

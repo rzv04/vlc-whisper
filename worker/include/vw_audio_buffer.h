@@ -87,6 +87,10 @@ void vw_audio_buffer_free(vw_audio_buffer_t* buf);
 // discontinuity instead of collapsing the missing timeline interval.
 bool vw_audio_buffer_append_s16le(vw_audio_buffer_t* buf, const int16_t* pcm16, size_t sample_count, int64_t pts_us);
 
+// Appends local source decoder PCM and identifies any discarded audio as source look-ahead in diagnostics.
+bool vw_audio_buffer_append_source_s16le(vw_audio_buffer_t* buf, const int16_t* pcm16, size_t sample_count,
+                                         int64_t pts_us);
+
 // Returns current sample count stored in the audio buffer.
 size_t vw_audio_buffer_get_count(const vw_audio_buffer_t* buf);
 
