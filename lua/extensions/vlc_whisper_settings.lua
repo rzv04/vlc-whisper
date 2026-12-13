@@ -103,6 +103,7 @@ local language_map = {
   [4] = "de",
   [5] = "fr",
   [6] = "es",
+  [7] = "ja",
 }
 local language_labels = {
   [1] = "English (en)",
@@ -111,10 +112,11 @@ local language_labels = {
   [4] = "German (de)",
   [5] = "French (fr)",
   [6] = "Spanish (es)",
+  [7] = "Japanese (ja)",
 }
 
 local engine_to_id = { ["auto"] = 1, ["gpu"] = 2, ["cpu"] = 3 }
-local language_to_id = { ["en"] = 1, ["ro"] = 2, ["tr"] = 3, ["de"] = 4, ["fr"] = 5, ["es"] = 6 }
+local language_to_id = { ["en"] = 1, ["ro"] = 2, ["tr"] = 3, ["de"] = 4, ["fr"] = 5, ["es"] = 6, ["ja"] = 7 }
 
 local trans_from_map = {
   [1] = "auto",
